@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rdmpickture"
+# 发布时请与 src/rdmpickture/__init__.py 中 __version__ 保持一致
+version = "0.1.0"
+description = "本地照片智能整理：随机拾取、拖拽分类、双轨标签与工作流扩展"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.6",
+    "Pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+# 元数据高级能力：后续加入 pyexiftool / ExifTool 封装（见 design 文档 5.2）
+
+[project.scripts]
+rdmpickture = "rdmpickture.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

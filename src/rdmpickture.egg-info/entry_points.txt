@@ -1,0 +1,2 @@
+[console_scripts]
+rdmpickture = rdmpickture.__main__:main

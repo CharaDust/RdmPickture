@@ -1,0 +1,12 @@
+# Virtual environments (local, not versioned)
+.venv/
+venv/
+env/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Local pack counter (bin/pack_resolve.py)
+bin/pack_state.json
