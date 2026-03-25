@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS images (
     source_id TEXT,
     acquired_date TEXT,
     author TEXT,
-    classification_status TEXT NOT NULL DEFAULT 'pending',
+    classification_status TEXT NOT NULL DEFAULT 'not_displayed',
     created_at TEXT,
     updated_at TEXT
 );
