@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from rdmpickture.core.settings import AppSettings
 from rdmpickture.ui.content_display.list_table.view import ContentListTableWidget
 from rdmpickture.ui.content_display.public.factory import generate_content_rows
-from rdmpickture.ui.widgets.inventory_grid import InventoryGridWidget, GridPos
+from rdmpickture.ui.content_display.tiles.inventory_grid import InventoryGridWidget, GridPos
 
 # 内容物：显示方式与排序联动（磁贴 ↔ 自由排序；杂志/瀑布 ↔ 非自由排序）
 _VIEW_MODE_LIST = "列表"

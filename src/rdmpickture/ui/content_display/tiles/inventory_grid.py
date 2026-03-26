@@ -7,7 +7,7 @@ from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QPaintEvent, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from rdmpickture.ui.widgets.tile import TileWidget
+from rdmpickture.ui.content_display.tiles.tile import TileWidget
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,8 +36,6 @@ class InventoryTile(TileWidget):
         self._dragging = False
         self._press_offset = QPoint()
         self._last_valid_pos = QPoint()
-
-        # 更像“物品”：拖动时放到最上层
         self.setCursor(Qt.CursorShape.OpenHandCursor)
 
     def set_last_valid_pos(self, p: QPoint) -> None:
@@ -77,13 +75,7 @@ class InventoryTile(TileWidget):
 
 
 class InventoryGridWidget(QWidget):
-    """
-    简易“网格背包”控件：
-    - 小磁贴：1×1
-    - 中磁贴：2×2
-    - 大磁贴：4×4
-    支持拖拽、吸附、碰撞/越界回弹。
-    """
+    """简易网格背包控件：支持拖拽、吸附、碰撞/越界回弹。"""
 
     def __init__(
         self,
@@ -105,12 +97,10 @@ class InventoryGridWidget(QWidget):
         h = rows * cell_px + (rows - 1) * gap_px
         self.setFixedSize(w, h)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-
         self._tiles: list[InventoryTile] = []
         self._occ: list[list[InventoryTile | None]] = [[None for _ in range(cols)] for _ in range(rows)]
 
     def set_draw_grid(self, draw: bool) -> None:
-        """是否绘制提示网格（由选项「显示磁贴网格」控制）。"""
         if self.draw_grid == draw:
             return
         self.draw_grid = draw
@@ -123,21 +113,9 @@ class InventoryGridWidget(QWidget):
         step = self.cell_px + self.gap_px
         return QPoint(pos.col * step, pos.row * step)
 
-    def _rect_for(self, pos: GridPos, span_cols: int, span_rows: int) -> QRect:
-        step = self.cell_px + self.gap_px
-        return QRect(
-            pos.col * step,
-            pos.row * step,
-            span_cols * self.cell_px + (span_cols - 1) * self.gap_px,
-            span_rows * self.cell_px + (span_rows - 1) * self.gap_px,
-        )
-
     def _pos_from_pixel(self, p: QPoint) -> GridPos:
-        # 最近格吸附：步长 = 单元 + 间隔
         step = self.cell_px + self.gap_px
-        col = int(round(p.x() / step))
-        row = int(round(p.y() / step))
-        return GridPos(col=col, row=row)
+        return GridPos(col=int(round(p.x() / step)), row=int(round(p.y() / step)))
 
     def _fits(self, pos: GridPos, span_cols: int, span_rows: int) -> bool:
         return (
@@ -197,7 +175,6 @@ class InventoryGridWidget(QWidget):
         return tile
 
     def snap_or_revert(self, tile: InventoryTile) -> None:
-        # 清掉原占用后再试放置（允许移动到原位置）
         self._clear_occ(tile)
         target = self._pos_from_pixel(tile.pos())
         if self._can_place(tile, target):
@@ -206,8 +183,6 @@ class InventoryGridWidget(QWidget):
             tile.set_last_valid_pos(p)
             self._fill_occ(tile, target)
             return
-
-        # 不合法：回弹到上次合法位置
         tile.move(tile._last_valid_pos)
         self._fill_occ(tile, self._pos_from_pixel(tile._last_valid_pos))
 
@@ -220,11 +195,8 @@ class InventoryGridWidget(QWidget):
         pen = QPen(QColor(0, 0, 0, 25))
         pen.setWidth(1)
         p.setPen(pen)
-        # 网格：画每个单元的边框（间隔是空白区域）
         step = self.cell_px + self.gap_px
         for r in range(self.rows):
             for c in range(self.cols):
-                x = c * step
-                y = r * step
-                p.drawRect(x, y, self.cell_px, self.cell_px)
+                p.drawRect(c * step, r * step, self.cell_px, self.cell_px)
 

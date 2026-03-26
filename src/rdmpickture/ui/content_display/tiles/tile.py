@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
 from rdmpickture.core.settings import load_settings
 from rdmpickture.ui.theme import current_theme_id, theme_supports_widget
 
+
 class TileWidget(QWidget):
     """固定尺寸磁贴。QTDefault 下无边框 QSS，背景与边框在 ``paintEvent`` 中绘制（边框向内 1px）。"""
 
@@ -23,7 +24,6 @@ class TileWidget(QWidget):
     ) -> None:
         super().__init__(parent)
         self.setFixedSize(w, h)
-        # 让 QWidget 按 QSS 绘制自己的背景/边框（否则可能只看到父级底色）
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._bg_color = bg_color
         self._label = QLabel(label)
@@ -41,7 +41,6 @@ class TileWidget(QWidget):
         self._last_style_sig = ""
         self._hovered = False
 
-        # 子控件可能吃掉 enter/leave，统一用事件过滤确保 hover 状态稳定
         self.installEventFilter(self)
         self._label.installEventFilter(self)
         self._apply_style()
@@ -59,7 +58,6 @@ class TileWidget(QWidget):
             self._label.setStyleSheet(
                 "background: transparent; border: none; color: palette(window-text);"
             )
-            # Metro10 的边框由 hover 状态决定，必须把 hovered 纳入签名，否则样式不会刷新
             style_sig = (
                 f"{effective_tid}|{self._bg_color}|hover={self._hovered}"
                 if effective_tid == "Metro10"
@@ -73,7 +71,6 @@ class TileWidget(QWidget):
                 self.setStyleSheet("")
             else:
                 if effective_tid == "Metro10":
-                    # Metro10：磁贴统一浅灰底；边框仅 hover 显示；无圆角
                     border = (
                         "border: 2px solid #999999;"
                         if self._hovered
@@ -119,7 +116,6 @@ class TileWidget(QWidget):
                 self._hovered = True
                 self._apply_style()
         elif event.type() in (QEvent.Type.Leave, QEvent.Type.HoverLeave):
-            # 只在鼠标确实离开整块磁贴时才取消 hover（避免从父到子控件的切换误判）
             pos = self.mapFromGlobal(QCursor.pos())
             inside = self.rect().contains(pos)
             if self._hovered and not inside:
@@ -138,6 +134,6 @@ class TileWidget(QWidget):
         pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        # 外沿向内缩进 1px 的矩形上描边，使 1px 边框完全落在外框内侧
         r = self.rect().adjusted(1, 1, -1, -1)
         p.drawRect(r)
+

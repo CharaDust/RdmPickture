@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QWidget
 
-from rdmpickture.ui.content_display.list_table.view import ContentListTableWidget, ContentRow
-from rdmpickture.ui.widgets.content_list_table import generate_sample_content_rows
+from rdmpickture.ui.content_display.list_table.view import (
+    ContentListTableWidget,
+    ContentRow,
+    generate_sample_content_rows,
+)
 
 
 def generate_content_rows(n: int = 20) -> list[ContentRow]:
