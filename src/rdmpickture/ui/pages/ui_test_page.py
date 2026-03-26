@@ -22,7 +22,8 @@ from PySide6.QtWidgets import (
 )
 
 from rdmpickture.core.settings import AppSettings
-from rdmpickture.ui.widgets.content_list_table import ContentListTableWidget, generate_sample_content_rows
+from rdmpickture.ui.content_display.list_table.view import ContentListTableWidget
+from rdmpickture.ui.content_display.public.factory import generate_content_rows
 from rdmpickture.ui.widgets.inventory_grid import InventoryGridWidget, GridPos
 
 # 内容物：显示方式与排序联动（磁贴 ↔ 自由排序；杂志/瀑布 ↔ 非自由排序）
@@ -217,7 +218,7 @@ class UiTestPage(QWidget):
         v.addWidget(content_ctrl)
 
         self._content_list = ContentListTableWidget(
-            generate_sample_content_rows(20), theme_id=theme_id
+            generate_content_rows(20), theme_id=theme_id
         )
         self._sort_combo.currentTextChanged.connect(self._on_content_sort_changed)
         self._on_content_sort_changed(self._sort_combo.currentText())

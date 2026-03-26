@@ -316,6 +316,14 @@ class ContentListTableWidget(QTableWidget):
         self._apply_metro_table_chrome()
         self.apply_sort(self._last_sort_label)
 
+    def _clear_drag_preview_state(self, *, restore_view: bool) -> None:
+        """清理拖拽过程状态；可选是否立即按自由排序重绘恢复视图。"""
+        self._drag_active = False
+        self._drag_source_row = None
+        self._drag_placeholder_row = None
+        if restore_view and self._sort_is_free():
+            self.apply_sort(_SORT_FREE)
+
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # type: ignore[override]
         if obj is self.viewport() and _is_metro_list_theme(self._theme_id_normalized):
             et = event.type()
@@ -383,6 +391,7 @@ class ContentListTableWidget(QTableWidget):
         return ["", "名称", "时间", "大小", "额外表头1", "额外表头2"]
 
     def _setup_columns_for_current_sort(self) -> None:
+        """根据当前排序模式切换列结构与列宽。"""
         free = self._sort_is_free()
         ncols = 7 if free else 6
         self.setColumnCount(ncols)
@@ -422,6 +431,7 @@ class ContentListTableWidget(QTableWidget):
             self.viewport().setAcceptDrops(False)
 
     def _event_pos_in_viewport(self, event: QDropEvent) -> QPoint:
+        """将 drop 事件坐标统一到 viewport 坐标系。"""
         return event.position().toPoint()
 
     def _dest_row_from_drop(self, event: QDropEvent) -> int | None:
@@ -466,6 +476,7 @@ class ContentListTableWidget(QTableWidget):
         self.apply_sort(_SORT_FREE)
 
     def _row_visual_height(self, row: int) -> int:
+        """获取用于占位行显示的行高（有值用当前行高，否则按主题默认值）。"""
         h = self.rowHeight(row)
         return h if h > 0 else (_METRO_ROW_H if self._use_metro_sample else 28)
 
@@ -480,6 +491,7 @@ class ContentListTableWidget(QTableWidget):
         return r - 1
 
     def _render_rows(self, rows: list[ContentRow], *, placeholder_row: int | None = None) -> None:
+        """统一渲染当前表格；placeholder_row 非空时在该行绘制拖拽空位。"""
         self._hover_row = None
         self.clearContents()
         self.setRowCount(len(rows))
@@ -512,6 +524,7 @@ class ContentListTableWidget(QTableWidget):
         self.setCellWidget(row_idx, col, ph)
 
     def _ordered_rows_for_preview(self) -> tuple[list[ContentRow], int] | None:
+        """生成拖拽预览序列：移动中项插入当前空位索引，并返回新空位行号。"""
         if not self._drag_active or self._drag_source_row is None or self._drag_placeholder_row is None:
             return None
         src = self._drag_source_row
@@ -528,6 +541,7 @@ class ContentListTableWidget(QTableWidget):
         return rows, p
 
     def _start_free_drag(self, src_row: int, drag_source: QWidget) -> None:
+        """自由排序入口：创建拖拽图像、初始化空位预览并发起 Qt 拖放。"""
         if not self._sort_is_free():
             return
         n = len(self._original_rows)
@@ -560,20 +574,19 @@ class ContentListTableWidget(QTableWidget):
             drag.setHotSpot(QPoint(max(0, _DRAG_SORT_COL_WIDTH // 2), max(0, drag_pm.height() // 2)))
         drag.exec(Qt.DropAction.MoveAction)
 
-        # 若未经过 dropEvent 的成功收尾（例如取消、无效目标），统一还原视图
+        # 若未经过 dropEvent 成功收尾（例如取消、目标无效），统一恢复。
         if self._drag_active:
-            self._drag_active = False
-            self._drag_source_row = None
-            self._drag_placeholder_row = None
-            self.apply_sort(_SORT_FREE)
+            self._clear_drag_preview_state(restore_view=True)
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # type: ignore[override]
+        """仅自由排序 + 指定 MIME 时接收拖入。"""
         if self._sort_is_free() and event.mimeData().hasFormat(_MIME_FREE_SORT_ROW_INDEX):
             event.acceptProposedAction()
         else:
             super().dragEnterEvent(event)
 
     def dragMoveEvent(self, event: QDragMoveEvent) -> None:  # type: ignore[override]
+        """拖动中实时更新空位位置（仅视觉预览，不写入数据）。"""
         if self._sort_is_free() and event.mimeData().hasFormat(_MIME_FREE_SORT_ROW_INDEX):
             if self._drag_active and self._drag_source_row is not None:
                 r = self._dest_row_from_drop(event)
@@ -591,6 +604,7 @@ class ContentListTableWidget(QTableWidget):
             super().dragMoveEvent(event)
 
     def dropEvent(self, event: QDropEvent) -> None:  # type: ignore[override]
+        """落下时提交重排；非法或同位落下则恢复原视图。"""
         if not self._sort_is_free() or not event.mimeData().hasFormat(_MIME_FREE_SORT_ROW_INDEX):
             super().dropEvent(event)
             return
@@ -602,23 +616,15 @@ class ContentListTableWidget(QTableWidget):
         r = self._dest_row_from_drop(event)
         n = len(self._original_rows)
         if r is None or src < 0 or src >= n:
-            self._drag_active = False
-            self._drag_source_row = None
-            self._drag_placeholder_row = None
-            self.apply_sort(_SORT_FREE)
+            self._clear_drag_preview_state(restore_view=True)
             event.ignore()
             return
         if src == r:
-            self._drag_active = False
-            self._drag_source_row = None
-            self._drag_placeholder_row = None
-            self.apply_sort(_SORT_FREE)
+            self._clear_drag_preview_state(restore_view=True)
             event.acceptProposedAction()
             return
         self._move_row_logical(src, r)
-        self._drag_active = False
-        self._drag_source_row = None
-        self._drag_placeholder_row = None
+        self._clear_drag_preview_state(restore_view=False)
         event.acceptProposedAction()
 
     def _apply_list_metrics(self) -> None:
@@ -659,7 +665,7 @@ class ContentListTableWidget(QTableWidget):
             self.setItemDelegate(QStyledItemDelegate(self))
 
     def apply_sort(self, sort_label: str) -> None:
-        """按「排序」下拉框当前文案重排行（自由排序恢复初始序）。"""
+        """按「排序」下拉框当前文案重排行（自由排序按用户当前顺序渲染）。"""
         self._last_sort_label = sort_label
         if sort_label == _SORT_FREE:
             ordered = list(self._original_rows)
