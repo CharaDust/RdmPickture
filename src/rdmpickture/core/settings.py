@@ -31,6 +31,8 @@ class AppSettings:
     theme_id: str = DEFAULT_THEME
     show_ui_test_nav: bool = True
     show_tile_grid: bool = False
+    tile_auto_place_preferred_cols: int = 12
+    tile_view_right_padding_px: int = 64
 
     def normalized(self) -> AppSettings:
         t = self.theme_id if self.theme_id in VALID_THEMES else DEFAULT_THEME
@@ -43,6 +45,8 @@ class AppSettings:
             theme_id=t,
             show_ui_test_nav=self.show_ui_test_nav,
             show_tile_grid=bool(self.show_tile_grid),
+            tile_auto_place_preferred_cols=max(1, min(64, int(self.tile_auto_place_preferred_cols))),
+            tile_view_right_padding_px=max(0, min(300, int(self.tile_view_right_padding_px))),
         )
 
 
@@ -66,6 +70,8 @@ def load_settings() -> AppSettings:
         theme_id=str(raw.get("theme_id", DEFAULT_THEME)),
         show_ui_test_nav=bool(raw.get("show_ui_test_nav", True)),
         show_tile_grid=bool(raw.get("show_tile_grid", False)),
+        tile_auto_place_preferred_cols=int(raw.get("tile_auto_place_preferred_cols", 9)),
+        tile_view_right_padding_px=int(raw.get("tile_view_right_padding_px", 64)),
     ).normalized()
 
 

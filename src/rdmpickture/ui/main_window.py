@@ -47,6 +47,8 @@ class MainWindow(QWidget):
         self._ui_test_page = UiTestPage(
             show_tile_grid=self._settings.show_tile_grid,
             theme_id=self._settings.theme_id,
+            tile_auto_place_preferred_cols=self._settings.tile_auto_place_preferred_cols,
+            tile_view_right_padding_px=self._settings.tile_view_right_padding_px,
         )
         self._stack.addWidget(self._ui_test_page)
         self._options_page = OptionsPage()

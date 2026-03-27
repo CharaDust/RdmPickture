@@ -50,6 +50,7 @@ _METRO_ROW_H = 60
 _METRO_THUMB_PX = 40
 _METRO_THUMB_COL_W = 56
 _SORT_FREE = "自由排序"
+_SORT_FREE_LOCKED = "自由排序（锁定）"
 _DRAG_SORT_HEADER_SEMANTIC = "拖拽以自由排序"
 _DRAG_SORT_COL_WIDTH = 24
 _DRAG_HINT_DRAW_W = 10
@@ -241,7 +242,7 @@ class ContentListTableWidget(QTableWidget):
         self._drag_active = False
         self._drag_source_row = None
         self._drag_placeholder_row = None
-        if restore_view and self._sort_is_free():
+        if restore_view and self._sort_is_free_draggable():
             self.apply_sort(_SORT_FREE)
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # type: ignore[override]
@@ -269,7 +270,7 @@ class ContentListTableWidget(QTableWidget):
         for r in range(self.rowCount()):
             is_sel = r in selected_rows
             is_hov = self._hover_row is not None and r == self._hover_row and not is_sel
-            for c in ((0, 1) if self._sort_is_free() else (0,)):
+            for c in ((0, 1) if self._sort_is_free_draggable() else (0,)):
                 w = self.cellWidget(r, c)
                 if w is None:
                     continue
@@ -282,18 +283,21 @@ class ContentListTableWidget(QTableWidget):
         self.viewport().update()
 
     def _sort_is_free(self) -> bool:
+        return self._last_sort_label in (_SORT_FREE, _SORT_FREE_LOCKED)
+
+    def _sort_is_free_draggable(self) -> bool:
         return self._last_sort_label == _SORT_FREE
 
     def _column_is_text_data(self, col: int) -> bool:
-        return col >= (2 if self._sort_is_free() else 1)
+        return col >= (2 if self._sort_is_free_draggable() else 1)
 
     def _setup_columns_for_current_sort(self) -> None:
-        free = self._sort_is_free()
-        ncols = 7 if free else 6
+        free_drag = self._sort_is_free_draggable()
+        ncols = 7 if free_drag else 6
         self.setColumnCount(ncols)
-        self.setHorizontalHeaderLabels(["", "", *_TEXT_HEADERS] if free else ["", *_TEXT_HEADERS])
+        self.setHorizontalHeaderLabels(["", "", *_TEXT_HEADERS] if free_drag else ["", *_TEXT_HEADERS])
         h = self.horizontalHeader()
-        if free:
+        if free_drag:
             hi0 = self.horizontalHeaderItem(0)
             if hi0 is not None:
                 hi0.setToolTip(_DRAG_SORT_HEADER_SEMANTIC)
@@ -311,7 +315,7 @@ class ContentListTableWidget(QTableWidget):
         self._apply_drag_drop_config()
 
     def _apply_drag_drop_config(self) -> None:
-        accept = self._sort_is_free()
+        accept = self._sort_is_free_draggable()
         self.setAcceptDrops(accept)
         self.viewport().setAcceptDrops(accept)
 
@@ -319,7 +323,7 @@ class ContentListTableWidget(QTableWidget):
         return dest_insert_index_from_pos(self, event.position().toPoint())
 
     def _move_row_logical(self, src: int, r: int) -> None:
-        if not self._sort_is_free():
+        if not self._sort_is_free_draggable():
             return
         self._original_rows = apply_move_in_order(self._original_rows, src, r)
         self.apply_sort(_SORT_FREE)
@@ -355,7 +359,7 @@ class ContentListTableWidget(QTableWidget):
             self.setItem(row_idx, c, it)
         ph = QWidget()
         ph.setStyleSheet("border: 1px dashed #8a8a8a; background: rgba(0,0,0,0);")
-        self.setCellWidget(row_idx, 1 if self._sort_is_free() else 0, ph)
+        self.setCellWidget(row_idx, 1 if self._sort_is_free_draggable() else 0, ph)
 
     def _ordered_rows_for_preview(self) -> tuple[list[ContentRow], int] | None:
         if not self._drag_active or self._drag_source_row is None or self._drag_placeholder_row is None:
@@ -370,7 +374,7 @@ class ContentListTableWidget(QTableWidget):
         return rows, p
 
     def _start_free_drag(self, src_row: int, drag_source: QWidget) -> None:
-        if not self._sort_is_free() or src_row < 0 or src_row >= len(self._original_rows):
+        if not self._sort_is_free_draggable() or src_row < 0 or src_row >= len(self._original_rows):
             return
         self._drag_active = True
         self._drag_source_row = src_row
@@ -397,13 +401,13 @@ class ContentListTableWidget(QTableWidget):
             self._clear_drag_preview_state(restore_view=True)
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # type: ignore[override]
-        if self._sort_is_free() and event.mimeData().hasFormat(MIME_FREE_SORT_ROW_INDEX):
+        if self._sort_is_free_draggable() and event.mimeData().hasFormat(MIME_FREE_SORT_ROW_INDEX):
             event.acceptProposedAction()
         else:
             super().dragEnterEvent(event)
 
     def dragMoveEvent(self, event: QDragMoveEvent) -> None:  # type: ignore[override]
-        if self._sort_is_free() and event.mimeData().hasFormat(MIME_FREE_SORT_ROW_INDEX):
+        if self._sort_is_free_draggable() and event.mimeData().hasFormat(MIME_FREE_SORT_ROW_INDEX):
             if self._drag_active and self._drag_source_row is not None:
                 r = self._dest_row_from_drop(event)
                 n = len(self._original_rows)
@@ -420,7 +424,7 @@ class ContentListTableWidget(QTableWidget):
             super().dragMoveEvent(event)
 
     def dropEvent(self, event: QDropEvent) -> None:  # type: ignore[override]
-        if not self._sort_is_free() or not event.mimeData().hasFormat(MIME_FREE_SORT_ROW_INDEX):
+        if not self._sort_is_free_draggable() or not event.mimeData().hasFormat(MIME_FREE_SORT_ROW_INDEX):
             super().dropEvent(event)
             return
         try:
@@ -478,7 +482,7 @@ class ContentListTableWidget(QTableWidget):
 
     def apply_sort(self, sort_label: str) -> None:
         self._last_sort_label = sort_label
-        if sort_label == _SORT_FREE:
+        if sort_label in (_SORT_FREE, _SORT_FREE_LOCKED):
             ordered = list(self._original_rows)
         elif sort_label.startswith("按"):
             ordered = self._sorted_rows(sort_label[1:])
@@ -486,6 +490,10 @@ class ContentListTableWidget(QTableWidget):
             ordered = list(self._original_rows)
         self._setup_columns_for_current_sort()
         self._render_rows(ordered)
+
+    def set_rows(self, rows: list[ContentRow]) -> None:
+        self._original_rows = list(rows)
+        self.apply_sort(self._last_sort_label)
 
     def _sorted_rows(self, key_name: str) -> list[ContentRow]:
         key_map = {
@@ -522,7 +530,7 @@ class ContentListTableWidget(QTableWidget):
             thumb_host.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
             thumb_host.setStyleSheet("background-color: transparent; border: none;")
         texts = (row.name, row.time_display, row.size_display, row.extra1, row.extra2)
-        if self._sort_is_free():
+        if self._sort_is_free_draggable():
             drag = _DragSortHintWidget(self, row_idx)
             drag.setFixedWidth(_DRAG_SORT_COL_WIDTH)
             if _is_metro_list_theme(self._theme_id_normalized):

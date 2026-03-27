@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QRect
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCursor, QEnterEvent, QShowEvent
-from PySide6.QtGui import QColor, QPainter, QPalette, QPen
+from PySide6.QtGui import QColor, QPainter, QPalette
 from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
 
 from rdmpickture.core.settings import load_settings
 from rdmpickture.ui.theme import current_theme_id, theme_supports_widget
-
 
 class TileWidget(QWidget):
     """固定尺寸磁贴。QTDefault 下无边框 QSS，背景与边框在 ``paintEvent`` 中绘制（边框向内 1px）。"""
@@ -39,7 +40,9 @@ class TileWidget(QWidget):
         self._use_qt_default_paint = False
         self._is_applying_style = False
         self._last_style_sig = ""
+        self._effective_tid = "QTDefault"
         self._hovered = False
+        self._error_highlight = False
 
         self.installEventFilter(self)
         self._label.installEventFilter(self)
@@ -54,13 +57,14 @@ class TileWidget(QWidget):
             tid = current_theme_id(app) if app is not None else load_settings().normalized().theme_id
             has_tile_style = theme_supports_widget(tid, "tile")
             effective_tid = tid if has_tile_style else "QTDefault"
+            self._effective_tid = effective_tid
             self._use_qt_default_paint = effective_tid == "QTDefault"
             self._label.setStyleSheet(
                 "background: transparent; border: none; color: palette(window-text);"
             )
             style_sig = (
                 f"{effective_tid}|{self._bg_color}|hover={self._hovered}"
-                if effective_tid == "Metro10"
+                if effective_tid in ("Metro10", "Fluent11")
                 else f"{effective_tid}|{self._bg_color}"
             )
             if style_sig == self._last_style_sig:
@@ -71,24 +75,82 @@ class TileWidget(QWidget):
                 self.setStyleSheet("")
             else:
                 if effective_tid == "Metro10":
-                    border = (
-                        "border: 2px solid #999999;"
-                        if self._hovered
-                        else "border: 2px solid transparent;"
-                    )
                     self.setStyleSheet(
                         "background-color: #efefef;"
-                        + border
-                        + " border-radius: 0px;"
+                        " border: none; border-radius: 0px;"
+                    )
+                elif effective_tid == "Fluent11":
+                    self.setStyleSheet(
+                        "background: transparent;"
+                        " border: none; border-radius: 10px;"
                     )
                 else:
                     self.setStyleSheet(
-                        f"background-color: {self._bg_color};"
-                        "border: 1px solid palette(mid); border-radius: 2px;"
+                        f"background-color: {self._bg_color}; border: none; border-radius: 2px;"
                     )
             self.update()
         finally:
             self._is_applying_style = False
+
+    def _paint_inner_border(
+        self,
+        painter: QPainter,
+        rect: QRect,
+        *,
+        color: QColor,
+        thickness: int,
+    ) -> None:
+        t = max(1, int(thickness))
+        r = rect
+        painter.fillRect(r.x(), r.y(), r.width(), t, color)
+        painter.fillRect(r.x(), r.y() + r.height() - t, r.width(), t, color)
+        painter.fillRect(r.x(), r.y() + t, t, max(0, r.height() - 2 * t), color)
+        painter.fillRect(r.x() + r.width() - t, r.y() + t, t, max(0, r.height() - 2 * t), color)
+
+    def _paint_tile_border(self, painter: QPainter, rect: QRect) -> None:
+        if self._error_highlight:
+            color = QColor("#cc3333")
+            thickness = 2
+        elif self._effective_tid == "Metro10" and not self._hovered:
+            return
+        elif self._effective_tid == "Fluent11":
+            color = QColor("#999999") if self._hovered else QColor("#eaeaea")
+            thickness = 1
+        else:
+            color = QColor("#999999") if self._hovered else self.palette().color(QPalette.ColorRole.Mid)
+            thickness = 2 if self._hovered else 1
+        if self._effective_tid == "Fluent11":
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            pen = painter.pen()
+            pen.setColor(color)
+            pen.setWidth(thickness)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 10.0, 10.0)
+            painter.restore()
+            return
+        self._paint_inner_border(painter, rect, color=color, thickness=thickness)
+
+    def _paint_fluent11_background(self, painter: QPainter, rect: QRect) -> None:
+        fill = QColor(self._bg_color or "#fdfdfd")
+        if self._hovered and not self._error_highlight:
+            fill = fill.darker(106)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
+        painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 10.0, 10.0)
+        painter.restore()
+
+    def trigger_error_highlight(self, duration_ms: int = 1000) -> None:
+        self._error_highlight = True
+        self.update()
+        QTimer.singleShot(duration_ms, self._clear_error_highlight)
+
+    def _clear_error_highlight(self) -> None:
+        self._error_highlight = False
+        self.update()
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
@@ -124,16 +186,15 @@ class TileWidget(QWidget):
         return super().eventFilter(watched, event)
 
     def paintEvent(self, event) -> None:
+        if self._effective_tid == "Fluent11":
+            p = QPainter(self)
+            self._paint_fluent11_background(p, self.rect())
+            self._paint_tile_border(p, self.rect())
+            return
         if not self._use_qt_default_paint:
             super().paintEvent(event)
-            return
-        p = QPainter(self)
-        p.fillRect(self.rect(), QColor(self._bg_color))
-        pen = QPen(self.palette().color(QPalette.ColorRole.Mid))
-        pen.setWidth(1)
-        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-        p.setPen(pen)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        r = self.rect().adjusted(1, 1, -1, -1)
-        p.drawRect(r)
+        p_border = QPainter(self)
+        if self._use_qt_default_paint:
+            p_border.fillRect(self.rect(), QColor(self._bg_color))
+        self._paint_tile_border(p_border, self.rect())
 

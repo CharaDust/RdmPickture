@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QApplication, QStyle, QStyleFactory
 
 from rdmpickture.core.settings import DEFAULT_THEME, VALID_THEMES
+from rdmpickture.ui.themes.base import ui_dir
 from rdmpickture.ui.themes import THEMES
 
 THEME_PROP = "_rdm_theme_id"
@@ -42,6 +46,27 @@ _THEME_WIDGET_STYLE_SUPPORT = {
     "QTDefault": set(),
     **{t.theme_id: t.widget_support for t in THEMES},
 }
+_loaded_font_files: set[str] = set()
+
+
+def _try_load_theme_font(path: Path) -> None:
+    s = str(path.resolve())
+    if s in _loaded_font_files:
+        return
+    if not path.is_file():
+        return
+    fid = QFontDatabase.addApplicationFont(s)
+    if fid != -1:
+        _loaded_font_files.add(s)
+
+
+def _ensure_theme_fonts(theme_id: str) -> None:
+    if theme_id != "Minecraft":
+        return
+    font_dir = ui_dir() / "resources" / "font" / "minecraft"
+    for name in ("unifont.ttf", "unifont.otf", "unifont-*.ttf", "unifont-*.otf"):
+        for fp in font_dir.glob(name):
+            _try_load_theme_font(fp)
 
 
 def normalize_theme_id(theme_id: str) -> str:
@@ -77,6 +102,7 @@ def apply_theme(app: QApplication | None, theme_id: str) -> None:
     if app is None:
         return
     tid = normalize_theme_id(theme_id)
+    _ensure_theme_fonts(tid)
     app.setProperty(THEME_PROP, tid)
     qss = theme_stylesheet(tid)
     if tid == "QTDefault" or not qss:

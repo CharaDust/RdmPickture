@@ -58,12 +58,20 @@ class OptionsPage(QWidget):
         form_dev = QFormLayout(g_dev)
         self._show_ui_test = QCheckBox("在侧栏显示「UI 测试」入口")
         form_dev.addRow(self._show_ui_test)
-        self._show_tile_grid = QCheckBox("显示磁贴网格（仅影响可拖拽磁贴区域）")
-        form_dev.addRow(self._show_tile_grid)
         hint = QLabel("关闭后若当前在 UI 测试页，将自动返回主页。")
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(mid);")
         form_dev.addRow(hint)
+        self._show_tile_grid = QCheckBox("显示磁贴网格（仅影响可拖拽磁贴区域）")
+        form_dev.addRow(self._show_tile_grid)
+        self._tile_auto_place_preferred_cols = QSpinBox()
+        self._tile_auto_place_preferred_cols.setRange(1, 64)
+        form_dev.addRow("自动放置磁贴优先列数：", self._tile_auto_place_preferred_cols)
+        self._tile_view_right_padding_px = QSpinBox()
+        self._tile_view_right_padding_px.setRange(0, 300)
+        self._tile_view_right_padding_px.setSuffix(" px")
+        form_dev.addRow("磁贴视图右侧留白：", self._tile_view_right_padding_px)
+
 
         root.addWidget(g_home)
         root.addWidget(g_theme)
@@ -77,6 +85,8 @@ class OptionsPage(QWidget):
         self._theme.currentIndexChanged.connect(self._persist)
         self._show_ui_test.toggled.connect(self._persist)
         self._show_tile_grid.toggled.connect(self._persist)
+        self._tile_auto_place_preferred_cols.valueChanged.connect(self._persist)
+        self._tile_view_right_padding_px.valueChanged.connect(self._persist)
 
         self._loading = False
 
@@ -90,6 +100,8 @@ class OptionsPage(QWidget):
         self._theme.setCurrentIndex(max(0, idx))
         self._show_ui_test.setChecked(s.show_ui_test_nav)
         self._show_tile_grid.setChecked(s.show_tile_grid)
+        self._tile_auto_place_preferred_cols.setValue(s.tile_auto_place_preferred_cols)
+        self._tile_view_right_padding_px.setValue(s.tile_view_right_padding_px)
         self._loading = False
 
     def current_settings(self) -> AppSettings:
@@ -101,6 +113,8 @@ class OptionsPage(QWidget):
             theme_id=self._theme.currentData(),
             show_ui_test_nav=self._show_ui_test.isChecked(),
             show_tile_grid=self._show_tile_grid.isChecked(),
+            tile_auto_place_preferred_cols=self._tile_auto_place_preferred_cols.value(),
+            tile_view_right_padding_px=self._tile_view_right_padding_px.value(),
         ).normalized()
 
     def _persist(self) -> None:

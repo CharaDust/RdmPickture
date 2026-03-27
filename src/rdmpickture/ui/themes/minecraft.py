@@ -10,8 +10,8 @@ def build_qss() -> str:
     QWidget {
         background-color: #3c3c3c;
         color: #c6c6c6;
-        font-size: 10pt;
-        font-family: "Courier New", monospace;
+        font-size: 12pt;
+        font-family: "Unifont", "GNU Unifont", "Courier New", monospace;
     }
     QMainWindow > QWidget { background-color: #3c3c3c; }
     QScrollArea { border: 2px solid #555555; background-color: #2b2b2b; }
