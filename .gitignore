@@ -13,3 +13,20 @@ bin/pack_state.json
 
 # Local app data (next to exe / project root when developing)
 /data/
+
+# Python caches / test artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Packaging / editable install metadata
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# Local debug / runtime temp logs
+debug-*.log
+*.log
