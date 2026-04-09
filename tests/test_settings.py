@@ -33,7 +33,12 @@ def test_roundtrip_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         slogan_pt=20,
         theme_id="Fluent11",
         show_ui_test_nav=False,
+        show_widget_inspector=True,
         show_tile_grid=True,
+        pick_common_groups=[
+            {"name": "风景", "path": "D:/Pictures/Landscape"},
+            {"name": "人像", "path": "./portraits"},
+        ],
     )
     save_settings(s)
     loaded = load_settings()
@@ -43,4 +48,9 @@ def test_roundtrip_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert loaded.slogan_pt == 20
     assert loaded.theme_id == "Fluent11"
     assert loaded.show_ui_test_nav is False
+    assert loaded.show_widget_inspector is True
     assert loaded.show_tile_grid is True
+    assert loaded.pick_common_groups == [
+        {"name": "风景", "path": "D:/Pictures/Landscape"},
+        {"name": "人像", "path": "./portraits"},
+    ]

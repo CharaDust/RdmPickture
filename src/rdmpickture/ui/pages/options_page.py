@@ -4,13 +4,21 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QFormLayout,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
+    QPushButton,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -62,6 +70,8 @@ class OptionsPage(QWidget):
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(mid);")
         form_dev.addRow(hint)
+        self._show_widget_inspector = QCheckBox("显示控件信息（悬停高亮，不拦截点击）")
+        form_dev.addRow(self._show_widget_inspector)
         self._show_tile_grid = QCheckBox("显示磁贴网格（仅影响可拖拽磁贴区域）")
         form_dev.addRow(self._show_tile_grid)
         self._tile_auto_place_preferred_cols = QSpinBox()
@@ -72,10 +82,30 @@ class OptionsPage(QWidget):
         self._tile_view_right_padding_px.setSuffix(" px")
         form_dev.addRow("磁贴视图右侧留白：", self._tile_view_right_padding_px)
 
+        g_pick = QGroupBox("拣选")
+        pick_lay = QVBoxLayout(g_pick)
+        self._pick_common_groups = QTableWidget(0, 2)
+        self._pick_common_groups.setHorizontalHeaderLabels(["名称", "路径"])
+        self._pick_common_groups.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._pick_common_groups.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._pick_common_groups.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._pick_common_groups.horizontalHeader().setStretchLastSection(True)
+        pick_lay.addWidget(self._pick_common_groups)
+        pick_btn_row = QHBoxLayout()
+        self._pick_add_btn = QPushButton("新增…")
+        self._pick_edit_btn = QPushButton("编辑…")
+        self._pick_rm_btn = QPushButton("删除")
+        pick_btn_row.addWidget(self._pick_add_btn)
+        pick_btn_row.addWidget(self._pick_edit_btn)
+        pick_btn_row.addWidget(self._pick_rm_btn)
+        pick_btn_row.addStretch()
+        pick_lay.addLayout(pick_btn_row)
+
 
         root.addWidget(g_home)
         root.addWidget(g_theme)
         root.addWidget(g_dev)
+        root.addWidget(g_pick)
         root.addStretch()
 
         self._name.textChanged.connect(self._persist)
@@ -84,9 +114,13 @@ class OptionsPage(QWidget):
         self._slogan_pt.valueChanged.connect(self._persist)
         self._theme.currentIndexChanged.connect(self._persist)
         self._show_ui_test.toggled.connect(self._persist)
+        self._show_widget_inspector.toggled.connect(self._persist)
         self._show_tile_grid.toggled.connect(self._persist)
         self._tile_auto_place_preferred_cols.valueChanged.connect(self._persist)
         self._tile_view_right_padding_px.valueChanged.connect(self._persist)
+        self._pick_add_btn.clicked.connect(self._on_add_pick_group)
+        self._pick_edit_btn.clicked.connect(self._on_edit_pick_group)
+        self._pick_rm_btn.clicked.connect(self._on_remove_pick_group)
 
         self._loading = False
 
@@ -99,9 +133,13 @@ class OptionsPage(QWidget):
         idx = self._theme.findData(s.theme_id)
         self._theme.setCurrentIndex(max(0, idx))
         self._show_ui_test.setChecked(s.show_ui_test_nav)
+        self._show_widget_inspector.setChecked(s.show_widget_inspector)
         self._show_tile_grid.setChecked(s.show_tile_grid)
         self._tile_auto_place_preferred_cols.setValue(s.tile_auto_place_preferred_cols)
         self._tile_view_right_padding_px.setValue(s.tile_view_right_padding_px)
+        self._pick_common_groups.setRowCount(0)
+        for group in s.pick_common_groups:
+            self._append_pick_group_row(group["name"], group["path"])
         self._loading = False
 
     def current_settings(self) -> AppSettings:
@@ -112,9 +150,11 @@ class OptionsPage(QWidget):
             slogan_pt=self._slogan_pt.value(),
             theme_id=self._theme.currentData(),
             show_ui_test_nav=self._show_ui_test.isChecked(),
+            show_widget_inspector=self._show_widget_inspector.isChecked(),
             show_tile_grid=self._show_tile_grid.isChecked(),
             tile_auto_place_preferred_cols=self._tile_auto_place_preferred_cols.value(),
             tile_view_right_padding_px=self._tile_view_right_padding_px.value(),
+            pick_common_groups=self._collect_pick_common_groups(),
         ).normalized()
 
     def _persist(self) -> None:
@@ -123,3 +163,72 @@ class OptionsPage(QWidget):
         s = self.current_settings()
         save_settings(s)
         self.settings_changed.emit(s)
+
+    def _append_pick_group_row(self, name: str, path: str) -> None:
+        row = self._pick_common_groups.rowCount()
+        self._pick_common_groups.insertRow(row)
+        self._pick_common_groups.setItem(row, 0, QTableWidgetItem(name))
+        self._pick_common_groups.setItem(row, 1, QTableWidgetItem(path))
+
+    def _collect_pick_common_groups(self) -> list[dict[str, str]]:
+        out: list[dict[str, str]] = []
+        for row in range(self._pick_common_groups.rowCount()):
+            name_item = self._pick_common_groups.item(row, 0)
+            path_item = self._pick_common_groups.item(row, 1)
+            name = (name_item.text() if name_item else "").strip()
+            path = (path_item.text() if path_item else "").strip()
+            if name and path:
+                out.append({"name": name, "path": path})
+        return out
+
+    def _edit_pick_group_dialog(self, name: str = "", path: str = "") -> tuple[str, str] | None:
+        dlg = QDialog(self)
+        dlg.setWindowTitle("常用分类组")
+        name_edit = QLineEdit(name)
+        path_edit = QLineEdit(path)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        fl = QFormLayout(dlg)
+        fl.addRow("名称", name_edit)
+        fl.addRow("路径", path_edit)
+        fl.addWidget(bb)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return None
+        n = name_edit.text().strip()
+        p = path_edit.text().strip()
+        if not n or not p:
+            QMessageBox.warning(self, "常用分类组", "名称和路径都不能为空。")
+            return None
+        return n, p
+
+    def _on_add_pick_group(self) -> None:
+        result = self._edit_pick_group_dialog()
+        if result is None:
+            return
+        self._append_pick_group_row(*result)
+        self._persist()
+
+    def _on_edit_pick_group(self) -> None:
+        row = self._pick_common_groups.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "常用分类组", "请先选择一条要编辑的记录。")
+            return
+        name_item = self._pick_common_groups.item(row, 0)
+        path_item = self._pick_common_groups.item(row, 1)
+        result = self._edit_pick_group_dialog(
+            name_item.text() if name_item else "",
+            path_item.text() if path_item else "",
+        )
+        if result is None:
+            return
+        self._pick_common_groups.setItem(row, 0, QTableWidgetItem(result[0]))
+        self._pick_common_groups.setItem(row, 1, QTableWidgetItem(result[1]))
+        self._persist()
+
+    def _on_remove_pick_group(self) -> None:
+        row = self._pick_common_groups.currentRow()
+        if row < 0:
+            return
+        self._pick_common_groups.removeRow(row)
+        self._persist()

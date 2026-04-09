@@ -71,18 +71,18 @@ def build_qss() -> str:
     QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
 
     /* 按钮：正方形（无圆角），hover 时向内 2px 边框，按下/选中时填充变深 */
-    QPushButton {
+    QPushButton, QToolButton {
         background-color: #cccccc;
         border: 2px solid transparent;
         border-radius: 0px;
         padding: 0px 12px;
-        min-height: 31px;
-        max-height: 31px;
+        min-height: 27px;
+        max-height: 27px;
     }
-    QPushButton:hover:enabled { border-color: #7a7a7a; }
-    QPushButton:pressed { background-color: #999999; }
-    QPushButton:checked { background-color: #999999; }
-    QPushButton:disabled { color: #7a7a7a; }
+    QPushButton:hover:enabled, QToolButton:hover:enabled { border-color: #7a7a7a; }
+    QPushButton:pressed, QToolButton:pressed { background-color: #999999; }
+    QPushButton:checked, QToolButton:checked { background-color: #999999; }
+    QPushButton:disabled, QToolButton:disabled { color: #7a7a7a; }
 
     /* 输入框/下拉框：无圆角，2px 边框；focus 为蓝色；focus+hover 也保持蓝色 */
     QLineEdit, QComboBox {

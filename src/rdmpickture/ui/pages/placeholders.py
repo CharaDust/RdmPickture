@@ -34,10 +34,3 @@ class GalleryPage(QWidget):
         super().__init__()
         root = QVBoxLayout(self)
         root.addWidget(_empty_page("图库（Gallery）", "占位：浏览与筛选将在后续实现。"))
-
-
-class PickPage(QWidget):
-    def __init__(self) -> None:
-        super().__init__()
-        root = QVBoxLayout(self)
-        root.addWidget(_empty_page("拣选（Pick）", "占位：任务列表与拣选流程将在后续实现。"))

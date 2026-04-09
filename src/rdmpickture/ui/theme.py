@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication, QStyle, QStyleFactory
 
 from rdmpickture.core.settings import DEFAULT_THEME, VALID_THEMES
@@ -15,6 +15,8 @@ THEME_PROP = "_rdm_theme_id"
 
 # 启动时缓存：在首次 setStyleSheet 之前记录的平台 QStyle，供 QTDefault 恢复标准绘制。
 _cached_base_style: QStyle | None = None
+# 启动时缓存：记录应用默认字体，避免 Minecraft 字体切出后残留。
+_cached_base_font: QFont | None = None
 
 
 def cache_default_style(app: QApplication) -> None:
@@ -23,7 +25,9 @@ def cache_default_style(app: QApplication) -> None:
 
 
 def _ensure_base_style(app: QApplication) -> None:
-    global _cached_base_style
+    global _cached_base_style, _cached_base_font
+    if _cached_base_font is None:
+        _cached_base_font = QFont(app.font())
     if _cached_base_style is not None:
         return
     keys = QStyleFactory.keys()
@@ -47,6 +51,20 @@ _THEME_WIDGET_STYLE_SUPPORT = {
     **{t.theme_id: t.widget_support for t in THEMES},
 }
 _loaded_font_files: set[str] = set()
+
+
+def _qss_escaped_font_family(name: str) -> str:
+    return name.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _default_font_reset_qss() -> str:
+    if _cached_base_font is None:
+        return ""
+    fam = _cached_base_font.family().strip()
+    if not fam:
+        return ""
+    # 显式在顶层重置 font-family，避免从 Minecraft 切换时残留。
+    return f'QWidget {{ font-family: "{_qss_escaped_font_family(fam)}"; }}\n'
 
 
 def _try_load_theme_font(path: Path) -> None:
@@ -88,6 +106,24 @@ def current_theme_id(app: QApplication | None) -> str:
     return DEFAULT_THEME
 
 
+def pick_workspace_dim_qss(theme_id: str) -> str:
+    """拣选主界面展开侧栏时，上下栏之间工作区遮罩：亮色主题用暗色，暗色主题用亮色。"""
+    tid = normalize_theme_id(theme_id)
+    if tid == "Minecraft":
+        return "background-color: rgba(255, 255, 255, 0.38);"
+    return "background-color: rgba(0, 0, 0, 0.42);"
+
+
+def pick_side_collapsed_strip_width_px(theme_id: str) -> int:
+    """拣选主界面右侧收起条宽度：Metro8/Metro10 为 31px，Minecraft 为 48px。"""
+    tid = normalize_theme_id(theme_id)
+    if tid == "Minecraft":
+        return 48
+    if tid in ("Metro8", "Metro10"):
+        return 31
+    return 31
+
+
 def theme_stylesheet(theme_id: str) -> str:
     tid = normalize_theme_id(theme_id)
     if tid == "QTDefault":
@@ -102,12 +138,16 @@ def apply_theme(app: QApplication | None, theme_id: str) -> None:
     if app is None:
         return
     tid = normalize_theme_id(theme_id)
+    _ensure_base_style(app)
     _ensure_theme_fonts(tid)
     app.setProperty(THEME_PROP, tid)
     qss = theme_stylesheet(tid)
+    # Minecraft 会通过 QSS 指定像素风字体；切换到其他主题时主动恢复应用默认字体。
+    if tid != "Minecraft" and _cached_base_font is not None:
+        app.setFont(QFont(_cached_base_font))
+        qss = _default_font_reset_qss() + qss
     if tid == "QTDefault" or not qss:
         app.setStyleSheet("")
-        _ensure_base_style(app)
         if _cached_base_style is not None:
             app.setStyle(_cached_base_style)
         return

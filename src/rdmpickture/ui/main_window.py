@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtGui import QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
 from rdmpickture.core.settings import AppSettings, load_settings
 from rdmpickture.ui.pages import GalleryPage, HomePage, OptionsPage, PickPage, UiTestPage
 from rdmpickture.ui.theme import apply_theme, current_theme_id
+from rdmpickture.ui.widget_inspector import WidgetInspectorController
 from rdmpickture.ui.widgets.nav_expand import NavExpandButton
 from rdmpickture.ui.widgets.nav_item import NavItemButton
 
@@ -121,8 +123,18 @@ class MainWindow(QWidget):
         self._nav_sidebar = side
         self._btn_ui_test.setVisible(self._settings.show_ui_test_nav)
         self._apply_sidebar_geometry()
+        self._widget_inspector = WidgetInspectorController(self)
+        self._widget_inspector.set_enabled(self._settings.show_widget_inspector)
         self._btn_home.setChecked(True)
         self._stack.setCurrentIndex(PAGE_HOME)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._widget_inspector.sync_geometry()
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        self._widget_inspector.sync_geometry()
 
     def _toggle_sidebar(self) -> None:
         self._sidebar_expanded = not self._sidebar_expanded
@@ -178,6 +190,7 @@ class MainWindow(QWidget):
         self._settings = s
         apply_theme(QApplication.instance(), s.theme_id)
         self._btn_ui_test.setVisible(s.show_ui_test_nav)
+        self._widget_inspector.set_enabled(s.show_widget_inspector)
         self._ui_test_page.apply_settings(s)
         self._apply_sidebar_geometry()
         if not s.show_ui_test_nav and self._stack.currentIndex() == PAGE_UI_TEST:

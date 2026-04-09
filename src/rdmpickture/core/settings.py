@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -33,10 +33,21 @@ class AppSettings:
     show_tile_grid: bool = False
     tile_auto_place_preferred_cols: int = 12
     tile_view_right_padding_px: int = 64
+    show_widget_inspector: bool = False
+    pick_common_groups: list[dict[str, str]] = field(default_factory=list)
 
     def normalized(self) -> AppSettings:
         t = self.theme_id if self.theme_id in VALID_THEMES else DEFAULT_THEME
         pt = max(18, min(36, int(self.slogan_pt)))
+        groups: list[dict[str, str]] = []
+        for item in self.pick_common_groups:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name", "")).strip()
+            path = str(item.get("path", "")).strip()
+            if not name or not path:
+                continue
+            groups.append({"name": name, "path": path})
         return AppSettings(
             display_name=self.display_name.strip() or "User",
             slogan_visible=self.slogan_visible,
@@ -47,6 +58,8 @@ class AppSettings:
             show_tile_grid=bool(self.show_tile_grid),
             tile_auto_place_preferred_cols=max(1, min(64, int(self.tile_auto_place_preferred_cols))),
             tile_view_right_padding_px=max(0, min(300, int(self.tile_view_right_padding_px))),
+            show_widget_inspector=bool(self.show_widget_inspector),
+            pick_common_groups=groups,
         )
 
 
@@ -72,6 +85,8 @@ def load_settings() -> AppSettings:
         show_tile_grid=bool(raw.get("show_tile_grid", False)),
         tile_auto_place_preferred_cols=int(raw.get("tile_auto_place_preferred_cols", 9)),
         tile_view_right_padding_px=int(raw.get("tile_view_right_padding_px", 64)),
+        show_widget_inspector=bool(raw.get("show_widget_inspector", False)),
+        pick_common_groups=list(raw.get("pick_common_groups", [])),
     ).normalized()
 
 
